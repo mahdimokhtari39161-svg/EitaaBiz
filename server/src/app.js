@@ -160,6 +160,28 @@ export function createApp({ pool, env = process.env }) {
     }
   });
 
+  app.get("/api/seller/shop", requireAuth, async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        "SELECT id, name, slug, description, created_at FROM shops WHERE owner_user_id = $1 AND is_active = TRUE LIMIT 1",
+        [req.user.id]
+      );
+      res.json({ shop: result.rows[0] || null });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/seller/products", requireAuth, async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT p.id, p.name, p.description, p.price, p.currency, p.image_url, p.stock_quantity, p.is_active
+         FROM products p JOIN shops s ON s.id = p.shop_id
+         WHERE s.owner_user_id = $1 ORDER BY p.created_at DESC LIMIT 200`,
+        [req.user.id]
+      );
+      res.json({ products: result.rows });
+    } catch (error) { next(error); }
+  });
+
   app.get("/api/shops/:slug", async (req, res, next) => {
     try {
       const result = await pool.query(
