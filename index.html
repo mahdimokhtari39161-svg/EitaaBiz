@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#102a24" />
   <title>EitaaBiz | فروشگاه هوشمند</title>
+  <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#17231f;background:#f4f7f5;font-synthesis:none}
     *{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}
@@ -22,7 +23,7 @@
 <body>
   <main class="shell">
     <header class="top">
-      <div><div class="brand">EitaaBiz <span style="color:#d7f36a">●</span></div><div class="sub">ویترین و سفارش‌گیر هوشمند کسب‌وکارها</div></div>
+      <div><div class="brand">EitaaBiz <span style="color:#d7f36a">●</span></div><div class="sub" id="runtimeStatus">ویترین و سفارش‌گیر هوشمند کسب‌وکارها · در حال بررسی محیط اجرا</div></div>
       <div class="actions"><button class="ghost" id="cartBtn">سبد خرید <span id="cartCount">۰</span></button><button class="primary" id="sellerBtn">پنل فروشنده</button></div>
     </header>
     <section class="hero">
@@ -67,5 +68,23 @@ $('sellerBtn').onclick=()=>$('sellerView').classList.remove('hidden');$('closeSe
 $('addProduct').onclick=()=>{let name=$('pname').value.trim(),price=Number($('pprice').value);if(!name||!price||price<0){alert('نام و قیمت معتبر وارد کنید.');return;}products.push({id:Date.now(),name,price,emoji:$('pemoji').value.trim()||'📦',desc:$('pdesc').value.trim()});save();renderProducts();['pname','pprice','pemoji','pdesc'].forEach(id=>$(id).value='');alert('محصول اضافه شد.');};
 $('checkout').onclick=()=>{if(!cart.length){alert('سبد خرید خالی است.');return;}let customer=$('customer').value.trim(),phone=$('phone').value.trim();if(!customer||!phone){alert('نام و شماره تماس را وارد کنید.');return;}let total=cart.reduce((s,i)=>s+(products.find(p=>p.id===i.id)?.price||0)*i.qty,0);orders.unshift({code:String(Date.now()).slice(-6),customer,phone,address:$('address').value,total,status:'در انتظار بررسی'});cart=[];save();renderCart();renderOrders();alert('سفارش آزمایشی ثبت شد.');$('cartView').classList.add('hidden');};
 renderProducts();renderCart();renderOrders();
+
+// اتصال پایه به SDK رسمی ایتا؛ احراز هویت کاربر فقط باید در سرور انجام شود.
+(function initEitaa(){
+  const webApp = window.Eitaa && window.Eitaa.WebApp;
+  const status = $('runtimeStatus');
+  if (webApp) {
+    try {
+      if (typeof webApp.ready === 'function') webApp.ready();
+      if (typeof webApp.expand === 'function') webApp.expand();
+      if (status) status.textContent = 'آماده اجرا در محیط ایتا · نسخه آزمایشی';
+    } catch (error) {
+      if (status) status.textContent = 'SDK ایتا شناسایی شد؛ برخی قابلیت‌ها در دسترس نیستند';
+      console.warn('Eitaa SDK initialization:', error);
+    }
+  } else if (status) {
+    status.textContent = 'حالت مرورگر · برای تست SDK در برنامک ایتا باز کنید';
+  }
+})();
 </script>
 </body></html>
