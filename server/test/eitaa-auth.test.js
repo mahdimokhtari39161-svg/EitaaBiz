@@ -7,7 +7,7 @@ const token = "test-eitaa-application-token";
 
 function sign(fields) {
   const check = Object.entries(fields)
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
