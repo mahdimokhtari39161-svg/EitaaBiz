@@ -178,6 +178,7 @@ renderProducts();renderCart();renderOrders();
       document.querySelector('.hero p').textContent = state.shop.description || 'محصولات این فروشگاه را انتخاب کنید و سفارش خود را آنلاین ثبت کنید.';
       const data = await api('/api/shops/' + encodeURIComponent(state.shopSlug) + '/products');
       state.products = data.products || []; products = state.products;
+      installStoreAssistant();
       const validIds = new Set(state.products.map(p => p.id));
       cart = cart.filter(item => validIds.has(String(item.id)));
       save(); state.live = true; renderLiveProducts(); return;
@@ -205,6 +206,12 @@ renderProducts();renderCart();renderOrders();
       document.getElementById('pname').parentElement.appendChild(stock);
     }
     const note = panel.querySelector('.notice'); if (note) note.textContent = 'این پنل به API واقعی متصل است. برای مدیریت فروشگاه باید ورود معتبر ایتا و نشست فعال داشته باشید.';
+    if(!document.getElementById('generateDescription')){
+      const category=document.createElement('select');category.className='field';category.id='pcategory';category.innerHTML='<option value="general">عمومی</option><option value="food">خوراکی</option><option value="fashion">پوشاک و اکسسوری</option><option value="home">خانه و دکوراسیون</option><option value="stone">سنگ و مصالح ساختمانی</option>';
+      const generator=document.createElement('button');generator.id='generateDescription';generator.className='light';generator.type='button';generator.textContent='پیشنهاد متن معرفی محصول';
+      const desc=document.getElementById('pdesc');desc.parentElement.insertBefore(category,desc);desc.parentElement.insertBefore(generator,desc);
+      generator.onclick=generateProductDescription;
+    }
     const add = document.getElementById('addProduct');
     add.onclick = async () => {
       try {
@@ -215,6 +222,44 @@ renderProducts();renderCart();renderOrders();
         state.products.unshift(result.product); renderLiveProducts(); ['pname','pprice','pemoji','pdesc'].forEach(id=>document.getElementById(id).value=''); document.getElementById('stockQuantity').value='10'; alert('محصول در فروشگاه آنلاین ثبت شد.');
       } catch(e) { showError(e); }
     };
+  };
+  const generateProductDescription = () => {
+    const name=document.getElementById('pname').value.trim();
+    const price=Number(document.getElementById('pprice').value);
+    const current=document.getElementById('pdesc').value.trim();
+    if(name.length<2){alert('ابتدا نام محصول را وارد کنید.');return;}
+    const category=document.getElementById('pcategory')?.value||'general';
+    const phrases={
+      general:'انتخابی کاربردی برای استفاده روزمره',
+      food:'تهیه‌شده برای تجربه‌ای خوش‌طعم و لذت‌بخش',
+      fashion:'ترکیبی از زیبایی، راحتی و کاربردپذیری',
+      home:'مناسب برای زیباتر و کاربردی‌تر کردن فضای خانه',
+      stone:'سنگ طبیعی با جلوه‌ای ماندگار، مناسب پروژه‌های معماری و دکوراسیون'
+    };
+    const priceLine=Number.isSafeInteger(price)&&price>0?' قیمت: '+money(price)+' تومان.':'';
+    const generated=(current?current.replace(/[.!؟]+$/,'')+'؛ ':'')+phrases[category]+'. '+name+' را به سبد خرید اضافه کنید و برای ثبت سفارش اقدام کنید.'+priceLine;
+    document.getElementById('pdesc').value=generated.slice(0,1000);
+  };
+  const installStoreAssistant = () => {
+    if(document.getElementById('storeAssistant'))return;
+    const section=document.createElement('section');section.className='panel';section.id='storeAssistant';
+    section.innerHTML='<h3>راهنمای سریع خرید</h3><p class="muted">سؤالتان را درباره محصولات، قیمت یا موجودی بپرسید. پاسخ‌ها بر اساس اطلاعات همین فروشگاه ارائه می‌شوند.</p><div class="formgrid"><input class="field" id="storeQuestion" placeholder="مثلاً چه محصولی ارزان‌تر است؟"><button class="primary" id="askStore">دریافت پاسخ</button></div><div id="storeAnswer" class="muted" aria-live="polite" style="margin-top:12px"></div>';
+    document.getElementById('storeView').appendChild(section);
+    const answer=()=>{
+      const q=document.getElementById('storeQuestion').value.trim().toLocaleLowerCase('fa');
+      const out=document.getElementById('storeAnswer');
+      if(!q){out.textContent='لطفاً سؤال خود را بنویسید.';return;}
+      const items=state.products;
+      if(/سلام|درود|وقت بخیر/.test(q)){out.textContent='سلام! خوش آمدید. درباره محصولات، قیمت یا موجودی هر سؤالی دارید بپرسید.';return;}
+      if(/ارزان|کمتر|قیمت پایین/.test(q)){const p=[...items].sort((a,b)=>Number(a.price)-Number(b.price))[0];out.textContent=p?'ارزان‌ترین محصول فعلی '+p.name+' با قیمت '+money(p.price)+' تومان است.':'هنوز محصولی ثبت نشده است.';return;}
+      if(/گران|بیشتر|قیمت بالا/.test(q)){const p=[...items].sort((a,b)=>Number(b.price)-Number(a.price))[0];out.textContent=p?'بالاترین قیمت مربوط به '+p.name+' با مبلغ '+money(p.price)+' تومان است.':'هنوز محصولی ثبت نشده است.';return;}
+      if(/موجود|انبار|تعداد/.test(q)){const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\\s+/).some(w=>w.length>2&&q.includes(w)));out.textContent=matches.length?matches.map(p=>p.name+': '+money(p.stock_quantity)+' عدد موجود').join(' · '):'برای مشاهده موجودی، نام محصول را هم در سؤال بنویسید.';return;}
+      const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\\s+/).some(w=>w.length>2&&q.includes(w)));
+      if(matches.length){out.textContent=matches.map(p=>p.name+' — '+money(p.price)+' تومان'+(p.description?'؛ '+p.description:'')).join(' | ');return;}
+      out.textContent='برای این سؤال پاسخ ثبت‌شده‌ای ندارم. لطفاً نام محصول را جست‌وجو کنید یا از فروشنده راهنمایی بگیرید.';
+    };
+    document.getElementById('askStore').onclick=answer;
+    document.getElementById('storeQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')answer();});
   };
   const renderSellerOrders = () => {
     const target=document.getElementById('sellerOrders');
