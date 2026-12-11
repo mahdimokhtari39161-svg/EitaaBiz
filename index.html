@@ -225,7 +225,6 @@ renderProducts();renderCart();renderOrders();
   };
   const generateProductDescription = () => {
     const name=document.getElementById('pname').value.trim();
-    const price=Number(document.getElementById('pprice').value);
     const current=document.getElementById('pdesc').value.trim();
     if(name.length<2){alert('ابتدا نام محصول را وارد کنید.');return;}
     const category=document.getElementById('pcategory')?.value||'general';
@@ -236,8 +235,7 @@ renderProducts();renderCart();renderOrders();
       home:'مناسب برای زیباتر و کاربردی‌تر کردن فضای خانه',
       stone:'سنگ طبیعی با جلوه‌ای ماندگار، مناسب پروژه‌های معماری و دکوراسیون'
     };
-    const priceLine=Number.isSafeInteger(price)&&price>0?' قیمت: '+money(price)+' تومان.':'';
-    const generated=(current?current.replace(/[.!؟]+$/,'')+'؛ ':'')+phrases[category]+'. '+name+' را به سبد خرید اضافه کنید و برای ثبت سفارش اقدام کنید.'+priceLine;
+    const generated=(current?current.replace(/[.!؟]+$/,'')+'؛ ':'')+phrases[category]+'. '+name+' را به سبد خرید اضافه کنید و برای ثبت سفارش اقدام کنید.'+'';
     document.getElementById('pdesc').value=generated.slice(0,1000);
   };
   const installStoreAssistant = () => {
@@ -253,8 +251,8 @@ renderProducts();renderCart();renderOrders();
       if(/سلام|درود|وقت بخیر/.test(q)){out.textContent='سلام! خوش آمدید. درباره محصولات، قیمت یا موجودی هر سؤالی دارید بپرسید.';return;}
       if(/ارزان|کمتر|قیمت پایین/.test(q)){const p=[...items].sort((a,b)=>Number(a.price)-Number(b.price))[0];out.textContent=p?'ارزان‌ترین محصول فعلی '+p.name+' با قیمت '+money(p.price)+' تومان است.':'هنوز محصولی ثبت نشده است.';return;}
       if(/گران|بیشتر|قیمت بالا/.test(q)){const p=[...items].sort((a,b)=>Number(b.price)-Number(a.price))[0];out.textContent=p?'بالاترین قیمت مربوط به '+p.name+' با مبلغ '+money(p.price)+' تومان است.':'هنوز محصولی ثبت نشده است.';return;}
-      if(/موجود|انبار|تعداد/.test(q)){const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\\s+/).some(w=>w.length>2&&q.includes(w)));out.textContent=matches.length?matches.map(p=>p.name+': '+money(p.stock_quantity)+' عدد موجود').join(' · '):'برای مشاهده موجودی، نام محصول را هم در سؤال بنویسید.';return;}
-      const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\\s+/).some(w=>w.length>2&&q.includes(w)));
+      if(/موجود|انبار|تعداد/.test(q)){const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\s+/).some(w=>w.length>2&&q.includes(w)));out.textContent=matches.length?matches.map(p=>p.name+': '+money(p.stock_quantity)+' عدد موجود').join(' · '):'برای مشاهده موجودی، نام محصول را هم در سؤال بنویسید.';return;}
+      const matches=items.filter(p=>(p.name+' '+(p.description||'')).toLocaleLowerCase('fa').split(/\s+/).some(w=>w.length>2&&q.includes(w)));
       if(matches.length){out.textContent=matches.map(p=>p.name+' — '+money(p.price)+' تومان'+(p.description?'؛ '+p.description:'')).join(' | ');return;}
       out.textContent='برای این سؤال پاسخ ثبت‌شده‌ای ندارم. لطفاً نام محصول را جست‌وجو کنید یا از فروشنده راهنمایی بگیرید.';
     };
