@@ -134,3 +134,55 @@ test("cancelling a seller order restores stock inside the same transaction", asy
   assert.equal(calls.at(-2).sql, "COMMIT");
   assert.equal(calls.at(-1).sql, "RELEASE");
 });
+
+
+test("seller analytics is authenticated, shop-scoped, and returns database aggregates", async () => {
+  const secret = "test-session-secret-at-least-32-characters";
+  const rawSession = "analytics-session-token";
+  const tokenHash = crypto.createHmac("sha256", secret).update(rawSession).digest("hex");
+  const calls = [];
+  const pool = {
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("FROM sessions s JOIN users u")) return { rowCount: 1, rows: [{ id: 9, first_name: "Seller" }] };
+      if (sql.includes("UPDATE sessions SET last_seen_at")) return { rowCount: 1, rows: [] };
+      if (sql.includes("SELECT id FROM shops WHERE owner_user_id")) return { rowCount: 1, rows: [{ id: "shop-owned-by-user" }] };
+      if (sql.includes("COUNT(*)::int AS total_orders")) return { rowCount: 1, rows: [{ total_orders: 4, pending_orders: 1, gross_sales: "250000" }] };
+      if (sql.includes("generate_series")) return { rowCount: 1, rows: [{ day: "2026-12-11", sales: "100000", orders: 2 }] };
+      if (sql.includes("FROM order_items oi JOIN orders o")) return { rowCount: 1, rows: [{ name: "Product", quantity: 3, sales: "150000" }] };
+      throw new Error("Unexpected query: " + sql);
+    }
+  };
+  const app = createApp({ pool, env: testEnv({ SESSION_SECRET: secret }) });
+  await withServer(app, async baseUrl => {
+    const response = await fetch(baseUrl + "/api/seller/analytics?period=7", { headers: { cookie: "eb_session=" + rawSession } });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.summary.total_orders, 4);
+    assert.equal(data.summary.gross_sales, "250000");
+    assert.equal(data.daily[0].orders, 2);
+    assert.equal(data.topProducts[0].name, "Product");
+    assert.equal(data.period, 7);
+  });
+  assert.ok(calls.some(call => call.sql.includes("SELECT id FROM shops WHERE owner_user_id") && call.params[0] === 9));
+  assert.ok(calls.some(call => call.sql.includes("COUNT(*)::int AS total_orders") && call.params[0] === "shop-owned-by-user"));
+});
+
+test("seller analytics rejects unsupported periods", async () => {
+  const secret = "test-session-secret-at-least-32-characters";
+  const rawSession = "analytics-period-session";
+  const tokenHash = crypto.createHmac("sha256", secret).update(rawSession).digest("hex");
+  const pool = {
+    query: async (sql, params) => {
+      if (sql.includes("FROM sessions s JOIN users u")) return { rowCount: 1, rows: [{ id: 9 }] };
+      if (sql.includes("UPDATE sessions SET last_seen_at")) return { rowCount: 1, rows: [] };
+      throw new Error("Invalid period must stop before analytics queries");
+    }
+  };
+  const app = createApp({ pool, env: testEnv({ SESSION_SECRET: secret }) });
+  await withServer(app, async baseUrl => {
+    const response = await fetch(baseUrl + "/api/seller/analytics?period=365", { headers: { cookie: "eb_session=" + rawSession } });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "invalid_period");
+  });
+});
