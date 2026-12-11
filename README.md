@@ -13,7 +13,7 @@ EitaaBiz is a Persian RTL mini-storefront and order-management prototype intende
 - Official Eitaa SDK script loaded from the official URL; `ready()` and `expand()` are called when available
 - Initial backend scaffold: Express API, PostgreSQL schema, Eitaa `initData` signature verification, HttpOnly sessions, shops, products, order creation, inventory checks, and order tracking
 - Node test cases for valid, tampered, expired, and duplicate-field Eitaa initData
-- Docker Compose PostgreSQL service and API documentation
+- Docker Compose deployment stack for PostgreSQL and the API, first-run schema initialization, and a non-root production Docker image
 
 ## Run the frontend demo
 Open `index.html` in a modern browser. This runs the localStorage demo only.
@@ -26,7 +26,7 @@ The frontend now contains live API integration for the public shop (`?shop=<slug
 
 ## Next milestones
 1. Run browser/API integration tests against PostgreSQL, including guest checkout and seller authorization.
-2. Deploy the API and PostgreSQL with HTTPS and production secrets.
+2. Deploy the API and PostgreSQL with HTTPS and production secrets using the Docker Compose instructions in `server/README.md`.
 3. Register the Mini App in EitaaYar and test on Eitaa Android/Desktop WebView.
 4. Run a real-user pilot, refine UX, and prepare privacy policy, demo video, and competition presentation.
 
