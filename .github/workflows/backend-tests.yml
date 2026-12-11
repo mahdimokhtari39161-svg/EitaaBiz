@@ -22,3 +22,5 @@ jobs:
       - name: Run backend and frontend checks
         working-directory: server
         run: npm run check && npm test
+      - name: Build production API image
+        run: docker build -f server/Dockerfile -t eitaabiz-api:ci .
