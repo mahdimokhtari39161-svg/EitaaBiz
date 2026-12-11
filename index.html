@@ -80,7 +80,7 @@ renderProducts();renderCart();renderOrders();
       const initData = webApp.initData;
       if (typeof initData === 'string' && initData.length > 0) {
         if (status) status.textContent = 'در حال تأیید امن ورود ایتا...';
-        fetch('/api/auth/eitaa', {
+        window.eitaaAuthReady = fetch('/api/auth/eitaa', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
@@ -94,6 +94,7 @@ renderProducts();renderCart();renderOrders();
           console.warn('Eitaa server authentication unavailable:', error.message);
         });
       } else if (status) {
+        window.eitaaAuthReady = Promise.resolve(null);
         status.textContent = 'محیط ایتا شناسایی شد؛ داده ورود در دسترس نیست';
       }
     } catch (error) {
@@ -101,6 +102,7 @@ renderProducts();renderCart();renderOrders();
       console.warn('Eitaa SDK initialization:', error);
     }
   } else if (status) {
+    window.eitaaAuthReady = Promise.resolve(null);
     status.textContent = 'حالت مرورگر · برای تست SDK در برنامک ایتا باز کنید';
   }
 })();
@@ -137,8 +139,13 @@ renderProducts();renderCart();renderOrders();
   };
   const loadProducts = async () => {
     if (state.shopSlug) {
+      const shopData = await api('/api/shops/' + encodeURIComponent(state.shopSlug));
+      state.shop = shopData.shop;
       const data = await api('/api/shops/' + encodeURIComponent(state.shopSlug) + '/products');
-      state.products = data.products || []; products = state.products; state.live = true; renderLiveProducts(); return;
+      state.products = data.products || []; products = state.products;
+      const validIds = new Set(state.products.map(p => p.id));
+      cart = cart.filter(item => validIds.has(String(item.id)));
+      save(); state.live = true; renderLiveProducts(); return;
     }
     if (state.shop) {
       const data = await api('/api/seller/products');
@@ -176,7 +183,7 @@ renderProducts();renderCart();renderOrders();
   };
   const renderSellerOrders = () => {
     const target=document.getElementById('sellerOrders');
-    target.innerHTML=state.orders.map(o=>'<div class="cartline"><span><b>سفارش '+escapeHtml(o.order_code)+'</b><br>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'<br><small>'+escapeHtml(o.status)+'</small></span><span>'+money(o.subtotal)+' تومان<br><select class="field" data-order-status="'+escapeHtml(o.id)+'"><option value="accepted">تأیید</option><option value="preparing">در حال آماده‌سازی</option><option value="sent">ارسال‌شده</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select></span></div>').join('') || 'سفارشی وجود ندارد.';
+    target.innerHTML=state.orders.map(o=>'<div class="cartline"><span><b>سفارش '+escapeHtml(o.order_code)+'</b><br>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'<br><small>'+escapeHtml(o.status)+'</small></span><span>'+money(o.subtotal)+' تومان<br><select class="field" data-order-status="'+escapeHtml(o.id)+'"><option value="pending">در انتظار تأیید</option><option value="accepted">تأیید</option><option value="preparing">در حال آماده‌سازی</option><option value="sent">ارسال‌شده</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select></span></div>').join('') || 'سفارشی وجود ندارد.';
     target.querySelectorAll('[data-order-status]').forEach(sel=>{sel.value=state.orders.find(o=>o.id===sel.dataset.orderStatus)?.status || 'accepted';sel.onchange=async()=>{try{await api('/api/seller/orders/'+sel.dataset.orderStatus+'/status',{method:'PATCH',body:JSON.stringify({status:sel.value})});const o=state.orders.find(x=>x.id===sel.dataset.orderStatus);if(o)o.status=sel.value;renderSellerOrders();}catch(e){showError(e);}};});
   };
   const refreshSeller = async () => {
@@ -194,7 +201,7 @@ renderProducts();renderCart();renderOrders();
       const box=document.createElement('div');box.className='panel';box.id='trackingLookup';
       box.innerHTML='<h3>پیگیری سفارش آنلاین</h3><input class="field" id="trackingToken" placeholder="کد پیگیری سفارش" dir="ltr"><button class="primary" id="trackOrder" style="margin-top:10px">نمایش وضعیت سفارش</button><div id="trackingResult" class="muted" style="margin-top:12px"></div>';
       view.appendChild(box);
-      document.getElementById('trackOrder').onclick=async()=>{try{const token=document.getElementById('trackingToken').value.trim();if(!token)throw new Error('کد پیگیری را وارد کنید.');const data=await api('/api/orders/track/'+encodeURIComponent(token));const o=data.order;document.getElementById('trackingResult').innerHTML='<b>'+escapeHtml(o.shop_name)+'</b><br>شماره سفارش: '+escapeHtml(o.order_code)+'<br>وضعیت: '+escapeHtml(o.status)+'<br>مبلغ: '+money(o.subtotal)+' تومان';}catch(e){document.getElementById('trackingResult').textContent=e.message;}};
+      document.getElementById('trackOrder').onclick=async()=>{try{const token=document.getElementById('trackingToken').value.trim();if(!token)throw new Error('کد پیگیری را وارد کنید.');const data=await api('/api/orders/track/'+encodeURIComponent(token));const o=data.order;const labels={pending:'در انتظار تأیید',accepted:'تأیید شده',preparing:'در حال آماده‌سازی',sent:'ارسال شده',completed:'تکمیل شده',cancelled:'لغو شده'};document.getElementById('trackingResult').innerHTML='<b>'+escapeHtml(o.shop_name)+'</b><br>شماره سفارش: '+escapeHtml(o.order_code)+'<br>وضعیت: '+escapeHtml(labels[o.status]||o.status)+'<br>مبلغ: '+money(o.subtotal)+' تومان';}catch(e){document.getElementById('trackingResult').textContent=e.message;}};
     }
   };
   const checkoutLive = async () => {
@@ -203,7 +210,7 @@ renderProducts();renderCart();renderOrders();
       if(!cart.length) throw new Error('سبد خرید خالی است.');
       const customerName=document.getElementById('customer').value.trim(),customerPhone=document.getElementById('phone').value.trim();
       if(!customerName||!customerPhone) throw new Error('نام و شماره تماس را وارد کنید.');
-      const result=await api('/api/shops/'+encodeURIComponent(state.shopSlug)+'/orders',{method:'POST',body:JSON.stringify({customerName,customerPhone,deliveryAddress:document.getElementById('address').value,items:cart.map(i=>({productId:i.id,quantity:i.qty}))})});
+      const result=await api('/api/shops/'+encodeURIComponent(state.shop.id)+'/orders',{method:'POST',body:JSON.stringify({customerName,customerPhone,deliveryAddress:document.getElementById('address').value,items:cart.map(i=>({productId:i.id,quantity:i.qty}))})});
       cart=[];save();renderCart();alert('سفارش واقعی ثبت شد. کد پیگیری: '+result.trackingToken);
       document.getElementById('orderList').innerHTML='<b>کد پیگیری سفارش:</b><p dir="ltr">'+escapeHtml(result.trackingToken)+'</p><button class="light" id="copyTracking">کپی کد پیگیری</button>';
       document.getElementById('copyTracking').onclick=()=>navigator.clipboard?.writeText(result.trackingToken);
@@ -212,6 +219,7 @@ renderProducts();renderCart();renderOrders();
   };
   const boot = async () => {
     try {
+      await (window.eitaaAuthReady || Promise.resolve(null));
       if(state.shopSlug){await loadProducts();status('فروشگاه آنلاین · محصولات از سرور دریافت شدند');}
       else {const me=await api('/api/me');state.user=me.user;await refreshSeller();status('ورود تأییدشده · پنل فروشنده به سرور متصل است');}
       installTracking();
