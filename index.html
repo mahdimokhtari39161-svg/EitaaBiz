@@ -201,6 +201,12 @@ renderProducts();renderCart();renderOrders();
         } catch(e) { showError(e); }
       };
     }
+    if (!document.getElementById('sellerAnalytics')) {
+      const analytics=document.createElement('section');analytics.id='sellerAnalytics';analytics.className='panel';
+      analytics.innerHTML='<div class="row" style="align-items:center;justify-content:space-between"><h3 style="margin:0">داشبورد عملکرد فروشگاه</h3><select class="field" id="analyticsPeriod" style="max-width:130px"><option value="7">۷ روز اخیر</option><option value="30">۳۰ روز اخیر</option></select></div><div id="analyticsCards" class="grid" style="margin-top:14px"></div><h4>روند فروش روزانه</h4><div id="analyticsChart" class="grid" style="grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:8px;min-height:150px"></div><h4>محصولات پرفروش</h4><div id="analyticsTop" class="muted">داده‌ای وجود ندارد.</div><p class="muted" id="analyticsFootnote" style="font-size:12px"></p>';
+      const setup=document.getElementById('shopSetup');setup.parentNode.insertBefore(analytics,setup.nextSibling);
+      document.getElementById('analyticsPeriod').onchange=()=>loadSellerAnalytics();
+    }
     if (!document.getElementById('stockQuantity')) {
       const stock = document.createElement('input'); stock.className='field'; stock.id='stockQuantity'; stock.type='number'; stock.min='0'; stock.placeholder='تعداد موجودی'; stock.value='10';
       document.getElementById('pname').parentElement.appendChild(stock);
@@ -264,6 +270,25 @@ renderProducts();renderCart();renderOrders();
     target.innerHTML=state.orders.map(o=>'<div class="cartline"><span><b>سفارش '+escapeHtml(o.order_code)+'</b><br>'+escapeHtml(o.customer_name)+' · '+escapeHtml(o.customer_phone)+'<br><small>'+escapeHtml(o.status)+'</small></span><span>'+money(o.subtotal)+' تومان<br><select class="field" data-order-status="'+escapeHtml(o.id)+'"><option value="pending">در انتظار تأیید</option><option value="accepted">تأیید</option><option value="preparing">در حال آماده‌سازی</option><option value="sent">ارسال‌شده</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select></span></div>').join('') || 'سفارشی وجود ندارد.';
     target.querySelectorAll('[data-order-status]').forEach(sel=>{sel.value=state.orders.find(o=>o.id===sel.dataset.orderStatus)?.status || 'accepted';sel.onchange=async()=>{try{await api('/api/seller/orders/'+sel.dataset.orderStatus+'/status',{method:'PATCH',body:JSON.stringify({status:sel.value})});const o=state.orders.find(x=>x.id===sel.dataset.orderStatus);if(o)o.status=sel.value;renderSellerOrders();}catch(e){showError(e);}};});
   };
+  const loadSellerAnalytics = async () => {
+    const target=document.getElementById('sellerAnalytics');if(!target||!state.shop)return;
+    try{
+      const period=Number(document.getElementById('analyticsPeriod')?.value||7);
+      const data=await api('/api/seller/analytics?period='+period);
+      const x=data.summary||{};
+      const cards=[
+        ['کل سفارش‌ها',x.total_orders||0],['فروش غیرلغوشده',money(x.gross_sales)+' تومان'],
+        ['در انتظار تأیید',x.pending_orders||0],['تکمیل‌شده',x.completed_orders||0],
+        ['سفارش‌های ۲۴ ساعت اخیر',x.orders_last_24h||0],['لغوشده',x.cancelled_orders||0]
+      ];
+      document.getElementById('analyticsCards').innerHTML=cards.map(c=>'<article class="product"><div class="muted">'+escapeHtml(c[0])+'</div><div style="font-size:20px;font-weight:800;margin-top:8px">'+escapeHtml(c[1])+'</div></article>').join('');
+      const days=data.daily||[],max=Math.max(1,...days.map(d=>Number(d.sales||0)));
+      document.getElementById('analyticsChart').style.gridTemplateColumns='repeat('+days.length+',minmax(0,1fr))';
+      document.getElementById('analyticsChart').innerHTML=days.map(d=>{const height=Math.max(5,Math.round(Number(d.sales||0)/max*100));const label=new Date(d.day+'T12:00:00').toLocaleDateString('fa-IR',{day:'numeric',month:'numeric'});return '<div style="display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px;min-width:0"><small>'+money(d.sales)+'</small><div title="'+money(d.sales)+' تومان" style="height:'+height+'px;width:100%;max-width:42px;background:#16865c;border-radius:7px 7px 2px 2px"></div><small>'+label+'</small></div>';}).join('');
+      document.getElementById('analyticsTop').innerHTML=(data.topProducts||[]).map((p,i)=>'<div class="cartline"><span>'+(i+1)+'. '+escapeHtml(p.name)+'</span><b>'+money(p.quantity)+' عدد · '+money(p.sales)+' تومان</b></div>').join('')||'هنوز فروش ثبت‌شده‌ای برای رتبه‌بندی وجود ندارد.';
+      document.getElementById('analyticsFootnote').textContent='مبلغ فروش، مجموع سفارش‌های لغونشده است و سفارش‌های در انتظار، تأییدشده، آماده‌سازی، ارسال‌شده و تکمیل‌شده را شامل می‌شود؛ پرداخت آنلاین در این نسخه فعال نیست.';
+    }catch(e){document.getElementById('analyticsCards').textContent=e.message;document.getElementById('analyticsChart').innerHTML='';document.getElementById('analyticsTop').textContent='آمار فعلاً در دسترس نیست.';}
+  };
   const refreshSeller = async () => {
     const data=await api('/api/seller/shop'); state.shop=data.shop;
     ensureSellerPanel();
@@ -280,6 +305,7 @@ renderProducts();renderCart();renderOrders();
     else {setup.querySelector('h3').textContent='هنوز فروشگاهی نساخته‌اید';setup.querySelector('.formgrid').classList.remove('hidden');document.getElementById('createShop').classList.remove('hidden');}
     const [productsData,ordersData]=await Promise.all([api('/api/seller/products'),api('/api/seller/orders')]);
     state.products=productsData.products||[];products=state.products;state.orders=ordersData.orders||[];renderLiveProducts();renderSellerOrders();
+    if(state.shop) await loadSellerAnalytics();
   };
   const installTracking = () => {
     const view=document.getElementById('ordersView');
