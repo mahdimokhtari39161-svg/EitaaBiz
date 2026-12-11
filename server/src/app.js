@@ -43,6 +43,7 @@ export function createApp({ pool, env = process.env }) {
   const cookieName = isProduction ? "__Host-eb_session" : "eb_session";
   const sessionTtlHours = Math.max(1, Math.min(720, Number(env.SESSION_TTL_HOURS || 168)));
   const maxInitAge = Math.max(60, Math.min(86400, Number(env.INIT_DATA_MAX_AGE_SECONDS || 86400)));
+  const hashSession = value => crypto.createHmac("sha256", env.SESSION_SECRET).update(value).digest("hex");
 
   app.disable("x-powered-by");
   app.use(helmet({ contentSecurityPolicy: false }));
@@ -74,11 +75,11 @@ export function createApp({ pool, env = process.env }) {
         `SELECT u.id, u.eitaa_user_id, u.first_name, u.last_name, u.username
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > NOW()`,
-        [sha256Hex(token)]
+        [hashSession(token)]
       );
       if (!result.rowCount) return sendError(res, 401, "session_expired", "نشست شما منقضی شده است.");
       req.user = result.rows[0];
-      await pool.query("UPDATE sessions SET last_seen_at = NOW() WHERE token_hash = $1", [sha256Hex(token)]);
+      await pool.query("UPDATE sessions SET last_seen_at = NOW() WHERE token_hash = $1", [hashSession(token)]);
       next();
     } catch (error) {
       next(error);
@@ -224,17 +225,17 @@ export function createApp({ pool, env = process.env }) {
           return sendError(res, 400, "product_unavailable", "یکی از محصولات در دسترس نیست.");
         }
         const p = product.rows[0];
-        if (p.stock_quantity < item.quantity) {
+        if (p.stock_quantity < quantity) {
           await client.query("ROLLBACK");
           return sendError(res, 409, "insufficient_stock", "موجودی یکی از محصولات کافی نیست.");
         }
-        const lineTotal = Number(p.price) * item.quantity;
+        const lineTotal = Number(p.price) * quantity;
         if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(subtotal + lineTotal)) {
           await client.query("ROLLBACK");
           return sendError(res, 400, "order_total_too_large", "مبلغ سفارش بیش از حد مجاز است.");
         }
         subtotal += lineTotal;
-        selected.push({ ...p, quantity: item.quantity, lineTotal });
+        selected.push({ ...p, quantity, lineTotal });
       }
 
       const trackingToken = createOpaqueToken(32);
