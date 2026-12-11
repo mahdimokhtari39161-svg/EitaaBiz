@@ -160,7 +160,7 @@ renderProducts();renderCart();renderOrders();
     }
     if (!document.getElementById('stockQuantity')) {
       const stock = document.createElement('input'); stock.className='field'; stock.id='stockQuantity'; stock.type='number'; stock.min='0'; stock.placeholder='تعداد موجودی'; stock.value='10';
-      document.querySelector('.formgrid').appendChild(stock);
+      document.getElementById('pname').parentElement.appendChild(stock);
     }
     const note = panel.querySelector('.notice'); if (note) note.textContent = 'این پنل به API واقعی متصل است. برای مدیریت فروشگاه باید ورود معتبر ایتا و نشست فعال داشته باشید.';
     const add = document.getElementById('addProduct');
@@ -203,9 +203,8 @@ renderProducts();renderCart();renderOrders();
   };
   const boot = async () => {
     try {
-      const me=await api('/api/me');state.user=me.user;
       if(state.shopSlug){await loadProducts();status('فروشگاه آنلاین · محصولات از سرور دریافت شدند');}
-      else {await refreshSeller();status('ورود تأییدشده · پنل فروشنده به سرور متصل است');}
+      else {const me=await api('/api/me');state.user=me.user;await refreshSeller();status('ورود تأییدشده · پنل فروشنده به سرور متصل است');}
       document.getElementById('checkout').textContent='ثبت سفارش واقعی';
       document.getElementById('checkout').onclick=checkoutLive;
       document.getElementById('search').oninput=renderLiveProducts;
