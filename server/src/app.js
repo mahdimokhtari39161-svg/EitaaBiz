@@ -17,7 +17,7 @@ const productSchema = z.object({
   description: z.string().trim().max(1000).optional().default(""),
   price: z.number().int().nonnegative().max(9_000_000_000_000),
   stockQuantity: z.number().int().nonnegative().max(1_000_000).default(0),
-  imageUrl: z.string().url().max(2000).optional().nullable()
+  imageUrl: z.string().url().max(2000).refine(value => ["http:", "https:"].includes(new URL(value).protocol)).optional().nullable()
 });
 const orderSchema = z.object({
   customerName: z.string().trim().min(2).max(120),
