@@ -232,7 +232,7 @@ renderProducts();renderCart();renderOrders();
       const publicUrl=shopPublicUrl();
       document.getElementById('shopAddress').innerHTML='لینک اختصاصی فروشگاه: <a href="'+escapeHtml(publicUrl)+'" target="_blank" rel="noopener">'+escapeHtml(publicUrl)+'</a><div class="actions" style="margin-top:10px"><button class="primary" id="copyShopLink">کپی لینک فروشگاه</button><button class="light" id="shareShopLink">اشتراک‌گذاری در ایتا و سایر برنامه‌ها</button></div>';
       document.getElementById('copyShopLink').onclick=async()=>{try{await navigator.clipboard.writeText(publicUrl);alert('لینک فروشگاه کپی شد.');}catch{prompt('لینک فروشگاه را کپی کنید:',publicUrl);}};
-      document.getElementById('shareShopLink').onclick=()=>shareOrCopy('فروشگاه '+state.shop.name,'از فروشگاه '+state.shop.name دیدن کنید: '+publicUrl);
+      document.getElementById('shareShopLink').onclick=()=>shareOrCopy('فروشگاه '+state.shop.name,'از فروشگاه '+state.shop.name+' دیدن کنید: '+publicUrl);
     }
     else {setup.querySelector('h3').textContent='هنوز فروشگاهی نساخته‌اید';setup.querySelector('.formgrid').classList.remove('hidden');document.getElementById('createShop').classList.remove('hidden');}
     const [productsData,ordersData]=await Promise.all([api('/api/seller/products'),api('/api/seller/orders')]);
