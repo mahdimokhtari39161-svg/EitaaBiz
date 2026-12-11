@@ -37,4 +37,4 @@ Do not send `initDataUnsafe` to the server and do not trust any user ID supplied
 5. Install and start the API: `cd server && npm install && npm run dev`.
 6. Open `http://localhost:3000/api/health`.
 
-The app's frontend has only begun the Eitaa login handshake. Storefront and seller UI are not yet wired to these API endpoints. This backend is an implementation scaffold and still needs deployment, end-to-end testing in the Eitaa Android/Desktop WebView, rate-limit review, privacy review, and production security testing before real customer use.
+The frontend includes API-backed public storefront pages at `/?shop=<slug>`, seller shop setup, product publishing with stock, checkout, seller order-status updates, and tracking lookup. The public checkout resolves the shop slug to its database ID before creating an order. This backend is an implementation scaffold and still needs deployment, end-to-end testing in the Eitaa Android/Desktop WebView, rate-limit review, privacy review, and production security testing before real customer use.
