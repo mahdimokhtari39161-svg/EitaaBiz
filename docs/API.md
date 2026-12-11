@@ -25,6 +25,7 @@ Do not send `initDataUnsafe` to the server and do not trust any user ID supplied
 
 - `POST /api/shops/:shopId/orders` — create an order. The server reads product prices and stock from PostgreSQL, locks product rows in a transaction, checks stock and computes the total. The response includes a high-entropy `trackingToken`; show the tracking link only to the customer who placed the order.
 - `GET /api/orders/track/:trackingToken` — public status and line-item tracking. It intentionally does not return the customer's phone or delivery address.
+- `GET /api/seller/analytics?period=7|30` (authenticated) — shop-owner-only aggregates: order counts by status, gross sales excluding cancelled orders, orders in the last 24 hours, daily sales, and top products. It returns no customer personal information.
 - `GET /api/seller/orders` (authenticated) — list orders belonging to the current seller.
 - `PATCH /api/seller/orders/:orderId/status` (authenticated owner) — body: `{ "status": "accepted|preparing|sent|completed|cancelled" }`.
 
