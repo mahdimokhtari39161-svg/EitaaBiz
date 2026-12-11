@@ -32,6 +32,11 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(currentDir, "../..");
 app.use("/static", express.static(path.join(repositoryRoot, "public"), { dotfiles: "deny", maxAge: "1h" }));
 app.get("/", (_req, res) => res.sendFile(path.join(repositoryRoot, "index.html")));
+app.use((req, res) => res.status(404).json({ error: { code: "not_found", message: "مسیر مورد نظر پیدا نشد." } }));
+app.use((error, _req, res, _next) => {
+  console.error("API error:", error);
+  res.status(500).json({ error: { code: "internal_error", message: "خطای داخلی سرور رخ داد." } });
+});
 
 const port = Number(process.env.PORT || 3000);
 const server = app.listen(port, () => console.log(`EitaaBiz API listening on :${port}`));
