@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import crypto from "node:crypto";
 import { createApp } from "../src/app.js";
 
 async function withServer(app, run) {
@@ -77,4 +78,59 @@ test("requests from an unapproved browser origin are rejected", async () => {
     assert.equal(response.status, 403);
     assert.equal((await response.json()).error.code, "origin_not_allowed");
   });
+});
+
+test("cancelling a seller order restores stock inside the same transaction", async () => {
+  const secret = "test-session-secret-at-least-32-characters";
+  const rawSession = "test-session-token";
+  const tokenHash = crypto.createHmac("sha256", secret).update(rawSession).digest("hex");
+  const calls = [];
+  const pool = {
+    query: async (sql, params) => {
+      if (sql.includes("FROM sessions s JOIN users u")) {
+        assert.equal(params[0], tokenHash);
+        return { rowCount: 1, rows: [{ id: 7, eitaa_user_id: "123", first_name: "Test" }] };
+      }
+      if (sql.includes("UPDATE sessions SET last_seen_at")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected pool query: " + sql);
+    },
+    connect: async () => ({
+      query: async (sql, params) => {
+        calls.push({ sql, params });
+        if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rowCount: 0, rows: [] };
+        if (sql.includes("SELECT o.id, o.order_code, o.status")) {
+          return { rowCount: 1, rows: [{ id: "order-1", order_code: "ABC123", status: "pending" }] };
+        }
+        if (sql.includes("UPDATE products p SET stock_quantity")) {
+          assert.equal(params[0], "order-1");
+          return { rowCount: 1, rows: [] };
+        }
+        if (sql.includes("UPDATE orders SET status")) {
+          assert.deepEqual(params, ["cancelled", "order-1"]);
+          return { rowCount: 1, rows: [{ id: "order-1", order_code: "ABC123", status: "cancelled" }] };
+        }
+        throw new Error("Unexpected transaction query: " + sql);
+      },
+      release: () => calls.push({ sql: "RELEASE" })
+    })
+  };
+  const app = createApp({ pool, env: testEnv({ SESSION_SECRET: secret }) });
+  await withServer(app, async baseUrl => {
+    const response = await fetch(baseUrl + "/api/seller/orders/order-1/status", {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        cookie: "eb_session=" + rawSession
+      },
+      body: JSON.stringify({ status: "cancelled" })
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).order.status, "cancelled");
+  });
+  const restoreIndex = calls.findIndex(call => call.sql.includes("UPDATE products p SET stock_quantity"));
+  const updateIndex = calls.findIndex(call => call.sql.includes("UPDATE orders SET status"));
+  assert.ok(restoreIndex > 0, "inventory restoration query should run");
+  assert.ok(updateIndex > restoreIndex, "order status should update after inventory restoration");
+  assert.equal(calls.at(-2).sql, "COMMIT");
+  assert.equal(calls.at(-1).sql, "RELEASE");
 });
