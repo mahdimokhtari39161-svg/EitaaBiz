@@ -77,7 +77,25 @@ renderProducts();renderCart();renderOrders();
     try {
       if (typeof webApp.ready === 'function') webApp.ready();
       if (typeof webApp.expand === 'function') webApp.expand();
-      if (status) status.textContent = 'آماده اجرا در محیط ایتا · نسخه آزمایشی';
+      const initData = webApp.initData;
+      if (typeof initData === 'string' && initData.length > 0) {
+        if (status) status.textContent = 'در حال تأیید امن ورود ایتا...';
+        fetch('/api/auth/eitaa', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ initData })
+        }).then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result?.error?.code || 'auth_failed');
+          if (status) status.textContent = 'ورود ایتا با موفقیت تأیید شد · نسخه آزمایشی';
+        }).catch(error => {
+          if (status) status.textContent = 'SDK فعال است؛ سرور احراز هویت هنوز آماده یا در دسترس نیست';
+          console.warn('Eitaa server authentication unavailable:', error.message);
+        });
+      } else if (status) {
+        status.textContent = 'محیط ایتا شناسایی شد؛ داده ورود در دسترس نیست';
+      }
     } catch (error) {
       if (status) status.textContent = 'SDK ایتا شناسایی شد؛ برخی قابلیت‌ها در دسترس نیستند';
       console.warn('Eitaa SDK initialization:', error);
