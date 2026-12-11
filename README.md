@@ -9,6 +9,7 @@ EitaaBiz is a Persian RTL mini-storefront and order-management prototype intende
 - Order tracking lookup using the opaque tracking token returned at checkout
 - Printable Persian order invoice with browser print / save-to-PDF support
 - Seller-facing public storefront link with copy/share controls and product sharing actions
+- Authenticated seller analytics dashboard with 7/30-day daily sales, order-status counts, gross sales excluding cancellations, recent order volume, and top products
 - Official Eitaa SDK script loaded from the official URL; `ready()` and `expand()` are called when available
 - Initial backend scaffold: Express API, PostgreSQL schema, Eitaa `initData` signature verification, HttpOnly sessions, shops, products, order creation, inventory checks, and order tracking
 - Node test cases for valid, tampered, expired, and duplicate-field Eitaa initData
