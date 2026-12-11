@@ -138,7 +138,7 @@ renderProducts();renderCart();renderOrders();
   const loadProducts = async () => {
     if (state.shopSlug) {
       const data = await api('/api/shops/' + encodeURIComponent(state.shopSlug) + '/products');
-      state.products = data.products || []; state.live = true; renderLiveProducts(); return;
+      state.products = data.products || []; products = state.products; state.live = true; renderLiveProducts(); return;
     }
     if (state.shop) {
       const data = await api('/api/seller/products');
@@ -186,7 +186,16 @@ renderProducts();renderCart();renderOrders();
     if(state.shop){setup.querySelector('h3').textContent='فروشگاه شما: '+state.shop.name;setup.querySelector('.formgrid').classList.add('hidden');document.getElementById('createShop').classList.add('hidden');document.getElementById('shopAddress').innerHTML='نشانی فروشگاه: <a href="?shop='+encodeURIComponent(state.shop.slug)+'">?shop='+escapeHtml(state.shop.slug)+'</a>';}
     else {setup.querySelector('h3').textContent='هنوز فروشگاهی نساخته‌اید';setup.querySelector('.formgrid').classList.remove('hidden');document.getElementById('createShop').classList.remove('hidden');}
     const [productsData,ordersData]=await Promise.all([api('/api/seller/products'),api('/api/seller/orders')]);
-    state.products=productsData.products||[];state.orders=ordersData.orders||[];renderLiveProducts();renderSellerOrders();
+    state.products=productsData.products||[];products=state.products;state.orders=ordersData.orders||[];renderLiveProducts();renderSellerOrders();
+  };
+  const installTracking = () => {
+    const view=document.getElementById('ordersView');
+    if(!document.getElementById('trackingLookup')){
+      const box=document.createElement('div');box.className='panel';box.id='trackingLookup';
+      box.innerHTML='<h3>پیگیری سفارش آنلاین</h3><input class="field" id="trackingToken" placeholder="کد پیگیری سفارش" dir="ltr"><button class="primary" id="trackOrder" style="margin-top:10px">نمایش وضعیت سفارش</button><div id="trackingResult" class="muted" style="margin-top:12px"></div>';
+      view.appendChild(box);
+      document.getElementById('trackOrder').onclick=async()=>{try{const token=document.getElementById('trackingToken').value.trim();if(!token)throw new Error('کد پیگیری را وارد کنید.');const data=await api('/api/orders/track/'+encodeURIComponent(token));const o=data.order;document.getElementById('trackingResult').innerHTML='<b>'+escapeHtml(o.shop_name)+'</b><br>شماره سفارش: '+escapeHtml(o.order_code)+'<br>وضعیت: '+escapeHtml(o.status)+'<br>مبلغ: '+money(o.subtotal)+' تومان';}catch(e){document.getElementById('trackingResult').textContent=e.message;}};
+    }
   };
   const checkoutLive = async () => {
     try {
@@ -205,6 +214,7 @@ renderProducts();renderCart();renderOrders();
     try {
       if(state.shopSlug){await loadProducts();status('فروشگاه آنلاین · محصولات از سرور دریافت شدند');}
       else {const me=await api('/api/me');state.user=me.user;await refreshSeller();status('ورود تأییدشده · پنل فروشنده به سرور متصل است');}
+      installTracking();
       document.getElementById('checkout').textContent='ثبت سفارش واقعی';
       document.getElementById('checkout').onclick=checkoutLive;
       document.getElementById('search').oninput=renderLiveProducts;
