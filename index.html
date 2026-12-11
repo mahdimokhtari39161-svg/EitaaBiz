@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102a24" />
+  <title>EitaaBiz | فروشگاه هوشمند</title>
+  <style>
+    :root{font-family:Tahoma,Arial,sans-serif;color:#17231f;background:#f4f7f5;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}
+    .shell{max-width:1120px;margin:auto;padding:20px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#102a24;color:#fff;padding:18px 22px;border-radius:20px}
+    .brand{font-size:22px;font-weight:800}.sub{color:#c6d8d0;font-size:12px;margin-top:5px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+    button{border:0;border-radius:12px;padding:11px 15px;cursor:pointer;font-weight:700}.primary{background:#d7f36a;color:#14251e}.ghost{background:#ffffff18;color:#fff;border:1px solid #ffffff40}.light{background:#e8efeb;color:#17342a}
+    .hero{margin:18px 0;padding:26px;border-radius:20px;background:linear-gradient(120deg,#dff3df,#f6f7df);display:flex;align-items:center;justify-content:space-between;gap:20px}
+    h1{font-size:clamp(23px,4vw,36px);margin:0 0 10px}.hero p{line-height:1.9;margin:0;color:#40584d;max-width:600px}.tag{display:inline-block;background:#fff;border-radius:30px;padding:7px 12px;font-size:12px;color:#355448;margin-bottom:12px}
+    .toolbar{display:flex;gap:10px;margin:18px 0;flex-wrap:wrap}.toolbar input{flex:1;min-width:180px}.field{width:100%;padding:12px 13px;border:1px solid #dce5df;border-radius:12px;background:#fff;outline:none}.field:focus{border-color:#6b9b80}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.product,.panel{background:#fff;border:1px solid #e4ebe6;border-radius:17px;padding:15px}.photo{height:135px;border-radius:13px;background:linear-gradient(135deg,#dce9df,#f1ead6);display:grid;place-items:center;font-size:42px}.product h3{margin:12px 0 5px}.muted{color:#74837b;font-size:13px;line-height:1.7}.price{font-weight:800;color:#1c6246;margin:10px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.section-title{margin:26px 0 12px;font-size:20px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab.active{background:#173d30;color:#fff}.tab{background:#e5ece7;color:#28483a}.hidden{display:none!important}.panel{margin-top:14px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.notice{padding:12px;border-radius:12px;background:#fff8df;color:#6b5720;font-size:12px;line-height:1.8;margin-top:14px}
+    .cartline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf1ee}.footer{text-align:center;color:#87938c;font-size:12px;padding:28px 0}
+    @media(max-width:600px){.shell{padding:12px}.top{align-items:flex-start;flex-direction:column}.hero{padding:20px}.formgrid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div><div class="brand">EitaaBiz <span style="color:#d7f36a">●</span></div><div class="sub">ویترین و سفارش‌گیر هوشمند کسب‌وکارها</div></div>
+      <div class="actions"><button class="ghost" id="cartBtn">سبد خرید <span id="cartCount">۰</span></button><button class="primary" id="sellerBtn">پنل فروشنده</button></div>
+    </header>
+    <section class="hero">
+      <div><span class="tag">خرید آسان، مستقیم و سریع</span><h1>فروشگاهت همیشه در دسترس مشتری است</h1><p>محصولات را ببین، به سبد خرید اضافه کن و سفارش خود را ثبت کن. این نسخه نمایشی اولیه EitaaBiz است.</p></div>
+      <div style="font-size:64px" aria-hidden="true">🛍️</div>
+    </section>
+    <nav class="tabs"><button class="tab active" data-view="store">فروشگاه</button><button class="tab" data-view="orders">پیگیری سفارش</button></nav>
+    <section id="storeView">
+      <div class="toolbar"><input class="field" id="search" placeholder="جست‌وجوی محصول..." /><select class="field" id="sort" style="max-width:190px"><option value="default">مرتب‌سازی پیش‌فرض</option><option value="low">ارزان‌ترین</option><option value="high">گران‌ترین</option></select></div>
+      <h2 class="section-title">محصولات فروشگاه</h2><div class="grid" id="products"></div>
+    </section>
+    <section id="ordersView" class="hidden"><h2 class="section-title">پیگیری سفارش‌ها</h2><div id="orderList" class="panel">هنوز سفارشی ثبت نشده است.</div></section>
+    <section id="sellerView" class="panel hidden">
+      <div class="row"><h2 style="margin:0">پنل فروشنده</h2><button class="light" id="closeSeller">بستن</button></div>
+      <p class="muted">در نسخه نمایشی، اطلاعات در حافظه مرورگر همین دستگاه ذخیره می‌شود.</p>
+      <h3>افزودن محصول</h3><div class="formgrid"><input class="field" id="pname" placeholder="نام محصول"/><input class="field" id="pprice" type="number" min="0" placeholder="قیمت به تومان"/><input class="field" id="pemoji" placeholder="نماد تصویری، مثلاً ☕"/><input class="field" id="pdesc" placeholder="توضیح کوتاه"/></div><button class="primary" style="margin-top:10px" id="addProduct">افزودن محصول</button>
+      <h3>مدیریت سفارش‌ها</h3><div id="sellerOrders" class="muted">سفارشی وجود ندارد.</div>
+      <div class="notice">برای انتشار واقعی باید سرور، پایگاه داده، احراز هویت امن و اتصال رسمی SDK ایتا پیاده‌سازی و آزمایش شود. این نمونه هنوز پرداخت آنلاین یا ثبت سفارش سمت سرور ندارد.</div>
+    </section>
+    <section id="cartView" class="panel hidden"><div class="row"><h2 style="margin:0">سبد خرید</h2><button class="light" id="closeCart">بستن</button></div><div id="cartItems"></div><div class="row" style="margin-top:14px"><strong>جمع کل</strong><strong id="total">۰ تومان</strong></div><h3>اطلاعات ثبت سفارش</h3><input class="field" id="customer" placeholder="نام و نام خانوادگی"/><input class="field" id="phone" placeholder="شماره تماس" style="margin-top:8px"/><textarea class="field" id="address" placeholder="نشانی یا توضیحات سفارش" style="margin-top:8px;min-height:75px"></textarea><button class="primary" id="checkout" style="margin-top:10px;width:100%">ثبت سفارش آزمایشی</button></section>
+    <footer class="footer">EitaaBiz · نسخه اولیه نمایشی · ۱۴۰۵</footer>
+  </main>
+<script>
+const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
+const seed=[{id:1,name:'قهوه تازه‌برشت',price:185000,emoji:'☕',desc:'قهوه خوش‌عطر برای شروع روز'},{id:2,name:'دفتر یادداشت',price:95000,emoji:'📒',desc:'دفتر مینیمال برای برنامه‌ریزی'},{id:3,name:'ماگ سرامیکی',price:220000,emoji:'🍵',desc:'ماگ ساده و بادوام'},{id:4,name:'کیف دستی',price:390000,emoji:'👜',desc:'طراحی سبک برای استفاده روزمره'}];
+let products=JSON.parse(localStorage.getItem('eb_products')||'null')||seed;
+let cart=JSON.parse(localStorage.getItem('eb_cart')||'[]');
+let orders=JSON.parse(localStorage.getItem('eb_orders')||'[]');
+const $=id=>document.getElementById(id);
+const save=()=>{localStorage.setItem('eb_products',JSON.stringify(products));localStorage.setItem('eb_cart',JSON.stringify(cart));localStorage.setItem('eb_orders',JSON.stringify(orders));};
+function renderProducts(){let q=$('search').value.trim();let list=products.filter(p=>(p.name+' '+p.desc).includes(q));if($('sort').value==='low')list.sort((a,b)=>a.price-b.price);if($('sort').value==='high')list.sort((a,b)=>b.price-a.price);$('products').innerHTML=list.map(p=>'<article class="product"><div class="photo">'+(p.emoji||'📦')+'</div><h3>'+esc(p.name)+'</h3><div class="muted">'+esc(p.desc||'')+'</div><div class="price">'+fa(p.price)+' تومان</div><button class="primary" onclick="addToCart('+p.id+')">افزودن به سبد</button></article>').join('')||'<p class="muted">محصولی پیدا نشد.</p>';}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function addToCart(id){let x=cart.find(i=>i.id===id);x?x.qty++:cart.push({id,qty:1});save();renderCart();}
+function renderCart(){$('cartCount').textContent=fa(cart.reduce((s,i)=>s+i.qty,0));let total=0;$('cartItems').innerHTML=cart.map(i=>{let p=products.find(x=>x.id===i.id);if(!p)return '';total+=p.price*i.qty;return '<div class="cartline"><span>'+esc(p.name)+' × '+fa(i.qty)+'</span><strong>'+fa(p.price*i.qty)+' تومان</strong><button class="light" onclick="removeItem('+i.id+')">حذف</button></div>';}).join('')||'<p class="muted">سبد خرید خالی است.</p>';$('total').textContent=fa(total)+' تومان';}
+function removeItem(id){cart=cart.filter(i=>i.id!==id);save();renderCart();}
+function renderOrders(){let html=orders.map(o=>'<div class="cartline"><span><b>سفارش '+esc(o.code)+'</b><br><small>'+esc(o.customer)+' · '+esc(o.status)+'</small></span><b>'+fa(o.total)+' تومان</b></div>').join('');$('orderList').innerHTML=html||'هنوز سفارشی ثبت نشده است.';$('sellerOrders').innerHTML=html||'سفارشی وجود ندارد.';}
+function view(name){$('storeView').classList.toggle('hidden',name!=='store');$('ordersView').classList.toggle('hidden',name!=='orders');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===name));}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>view(b.dataset.view));
+$('search').oninput=renderProducts;$('sort').onchange=renderProducts;
+$('cartBtn').onclick=()=>{$('cartView').classList.remove('hidden');renderCart();};$('closeCart').onclick=()=>$('cartView').classList.add('hidden');
+$('sellerBtn').onclick=()=>$('sellerView').classList.remove('hidden');$('closeSeller').onclick=()=>$('sellerView').classList.add('hidden');
+$('addProduct').onclick=()=>{let name=$('pname').value.trim(),price=Number($('pprice').value);if(!name||!price||price<0){alert('نام و قیمت معتبر وارد کنید.');return;}products.push({id:Date.now(),name,price,emoji:$('pemoji').value.trim()||'📦',desc:$('pdesc').value.trim()});save();renderProducts();['pname','pprice','pemoji','pdesc'].forEach(id=>$(id).value='');alert('محصول اضافه شد.');};
+$('checkout').onclick=()=>{if(!cart.length){alert('سبد خرید خالی است.');return;}let customer=$('customer').value.trim(),phone=$('phone').value.trim();if(!customer||!phone){alert('نام و شماره تماس را وارد کنید.');return;}let total=cart.reduce((s,i)=>s+(products.find(p=>p.id===i.id)?.price||0)*i.qty,0);orders.unshift({code:String(Date.now()).slice(-6),customer,phone,address:$('address').value,total,status:'در انتظار بررسی'});cart=[];save();renderCart();renderOrders();alert('سفارش آزمایشی ثبت شد.');$('cartView').classList.add('hidden');};
+renderProducts();renderCart();renderOrders();
+</script>
+</body></html>
