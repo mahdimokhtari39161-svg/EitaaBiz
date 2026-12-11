@@ -132,7 +132,7 @@ export function createApp({ pool, env = process.env }) {
   app.post("/api/auth/logout", requireAuth, async (req, res, next) => {
     try {
       const token = req.cookies[cookieName];
-      await pool.query("DELETE FROM sessions WHERE token_hash = $1", [sha256Hex(token)]);
+      await pool.query("DELETE FROM sessions WHERE token_hash = $1", [hashSession(token)]);
       res.clearCookie(cookieName, { httpOnly: true, secure: isProduction, sameSite: "lax", path: "/" });
       res.json({ ok: true });
     } catch (error) { next(error); }
