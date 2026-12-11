@@ -14,4 +14,4 @@ scripts.forEach((source, index) => {
   new vm.Script(source, { filename: "index.html:inline-script-" + (index + 1) });
 });
 
-console.log(\`Validated \${scripts.length} inline JavaScript blocks in index.html\`);
+console.log("Validated " + scripts.length + " inline JavaScript blocks in index.html");
