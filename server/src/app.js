@@ -323,6 +323,59 @@ export function createApp({ pool, env = process.env }) {
     } catch (error) { next(error); }
   });
 
+  app.get("/api/seller/analytics", requireAuth, async (req, res, next) => {
+    try {
+      const period = Number(req.query.period || 7);
+      if (![7, 30].includes(period)) return sendError(res, 400, "invalid_period", "بازه آماری باید ۷ یا ۳۰ روز باشد.");
+      const shopResult = await pool.query(
+        "SELECT id FROM shops WHERE owner_user_id = $1 AND is_active = TRUE LIMIT 1",
+        [req.user.id]
+      );
+      if (!shopResult.rowCount) return sendError(res, 404, "shop_not_found", "فروشگاه فعالی برای این حساب پیدا نشد.");
+      const shopId = shopResult.rows[0].id;
+      const [summary, daily, topProducts] = await Promise.all([
+        pool.query(
+          `SELECT COUNT(*)::int AS total_orders,
+                  COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_orders,
+                  COUNT(*) FILTER (WHERE status = 'accepted')::int AS accepted_orders,
+                  COUNT(*) FILTER (WHERE status = 'preparing')::int AS preparing_orders,
+                  COUNT(*) FILTER (WHERE status = 'sent')::int AS sent_orders,
+                  COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_orders,
+                  COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders,
+                  COALESCE(SUM(subtotal) FILTER (WHERE status <> 'cancelled'), 0)::bigint AS gross_sales,
+                  COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 day')::int AS orders_last_24h
+           FROM orders WHERE shop_id = $1`,
+          [shopId]
+        ),
+        pool.query(
+          `SELECT TO_CHAR(day::date, 'YYYY-MM-DD') AS day,
+                  COALESCE(SUM(o.subtotal) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS sales,
+                  COUNT(o.id)::int AS orders
+           FROM generate_series(CURRENT_DATE - ($2::int - 1), CURRENT_DATE, INTERVAL '1 day') AS day
+           LEFT JOIN orders o ON o.shop_id = $1 AND o.created_at >= day AND o.created_at < day + INTERVAL '1 day'
+           GROUP BY day ORDER BY day`,
+          [shopId, period]
+        ),
+        pool.query(
+          `SELECT oi.product_name AS name, SUM(oi.quantity)::int AS quantity,
+                  SUM(oi.line_total)::bigint AS sales
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id
+           WHERE o.shop_id = $1 AND o.status <> 'cancelled'
+           GROUP BY oi.product_id, oi.product_name
+           ORDER BY quantity DESC, sales DESC LIMIT 5`,
+          [shopId]
+        )
+      ]);
+      res.json({
+        period,
+        definition: "gross_sales excludes cancelled orders; includes pending, accepted, preparing, sent and completed orders.",
+        summary: summary.rows[0],
+        daily: daily.rows,
+        topProducts: topProducts.rows
+      });
+    } catch (error) { next(error); }
+  });
+
   app.get("/api/seller/orders", requireAuth, async (req, res, next) => {
     try {
       const result = await pool.query(
