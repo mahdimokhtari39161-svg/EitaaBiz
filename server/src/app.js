@@ -340,19 +340,48 @@ export function createApp({ pool, env = process.env }) {
   });
 
   app.patch("/api/seller/orders/:orderId/status", requireAuth, async (req, res, next) => {
+    const parsed = statusSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, "invalid_status", "وضعیت سفارش معتبر نیست.");
+    const client = await pool.connect();
     try {
-      const parsed = statusSchema.safeParse(req.body);
-      if (!parsed.success) return sendError(res, 400, "invalid_status", "وضعیت سفارش معتبر نیست.");
-      const result = await pool.query(
-        `UPDATE orders o SET status = $1, updated_at = NOW()
-         FROM shops s
-         WHERE o.shop_id = s.id AND s.owner_user_id = $2 AND o.id = $3
-         RETURNING o.id, o.order_code, o.status, o.updated_at`,
-        [parsed.data.status, req.user.id, req.params.orderId]
+      await client.query("BEGIN");
+      const current = await client.query(
+        `SELECT o.id, o.order_code, o.status
+         FROM orders o JOIN shops s ON s.id = o.shop_id
+         WHERE s.owner_user_id = $1 AND o.id = $2
+         FOR UPDATE OF o`,
+        [req.user.id, req.params.orderId]
       );
-      if (!result.rowCount) return sendError(res, 404, "order_not_found", "سفارش پیدا نشد.");
-      res.json({ order: result.rows[0] });
-    } catch (error) { next(error); }
+      if (!current.rowCount) {
+        await client.query("ROLLBACK");
+        return sendError(res, 404, "order_not_found", "سفارش پیدا نشد.");
+      }
+      const previousStatus = current.rows[0].status;
+      const nextStatus = parsed.data.status;
+      if (previousStatus === "cancelled" && nextStatus !== "cancelled") {
+        await client.query("ROLLBACK");
+        return sendError(res, 409, "cancelled_order_locked", "سفارش لغوشده قابل بازگشایی نیست؛ برای جلوگیری از خطای موجودی، سفارش جدید ثبت کنید.");
+      }
+      if (previousStatus !== "cancelled" && nextStatus === "cancelled") {
+        await client.query(
+          `UPDATE products p SET stock_quantity = p.stock_quantity + oi.quantity, updated_at = NOW()
+           FROM order_items oi
+           WHERE oi.order_id = $1 AND oi.product_id = p.id`,
+          [req.params.orderId]
+        );
+      }
+      const updated = await client.query(
+        "UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING id, order_code, status, updated_at",
+        [nextStatus, req.params.orderId]
+      );
+      await client.query("COMMIT");
+      res.json({ order: updated.rows[0] });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      next(error);
+    } finally {
+      client.release();
+    }
   });
 
   return app;
