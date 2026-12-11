@@ -8,7 +8,6 @@ RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server/src ./src
 COPY server/db ./db
 COPY index.html ./index.html
-COPY public ./public
 
 USER node
 EXPOSE 3000
