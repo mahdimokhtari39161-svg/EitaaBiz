@@ -4,7 +4,9 @@ EitaaBiz is a Persian RTL mini-storefront and order-management prototype intende
 
 ## Current implementation
 - Responsive Persian RTL storefront prototype with product search and sorting
-- Demo cart, checkout, seller product form, and localStorage persistence
+- Demo mode for browser preview, plus API-connected public storefront, seller shop setup, inventory-aware product publishing, server-side checkout, and order-status management when deployed and authenticated
+- Public shop pages use `?shop=<slug>` and support guest checkout; seller actions require a verified Eitaa session
+- Order tracking lookup using the opaque tracking token returned at checkout
 - Official Eitaa SDK script loaded from the official URL; `ready()` and `expand()` are called when available
 - Initial backend scaffold: Express API, PostgreSQL schema, Eitaa `initData` signature verification, HttpOnly sessions, shops, products, order creation, inventory checks, and order tracking
 - Node test cases for valid, tampered, expired, and duplicate-field Eitaa initData
@@ -17,14 +19,13 @@ Open `index.html` in a modern browser. This runs the localStorage demo only.
 See [server/README.md](server/README.md) and [docs/API.md](docs/API.md). Start PostgreSQL with `docker compose up -d db`, configure `server/.env`, apply `server/db/schema.sql`, then run `npm install && npm run dev` from `server/`.
 
 ## Current limitations — read before real use
-The storefront and seller screens are **not yet wired** to the new API. The frontend only attempts the Eitaa authentication handshake when raw `initData` is available. The API has not yet been deployed or end-to-end tested against a live Eitaa WebView and PostgreSQL instance. No online payment integration exists. Do not collect real customer data or take payments until deployment, testing, privacy review, and security review are complete.
+The frontend now contains live API integration for the public shop (`?shop=<slug>`), seller shop setup, product publishing, stock quantities, order checkout, seller order status updates, and tracking lookup. These features require the backend and PostgreSQL to be deployed on the same HTTPS origin. The integration has not yet been end-to-end tested against a live Eitaa WebView and production database. No online payment integration exists. Do not collect real customer data or take payments until deployment, testing, privacy review, and security review are complete.
 
 ## Next milestones
-1. Wire storefront, seller dashboard, and checkout to the backend API.
-2. Test authentication, shop ownership, order creation, inventory concurrency, and tracking end to end.
-3. Deploy the API and PostgreSQL with HTTPS and production secrets.
-4. Test on Eitaa Android/Desktop WebView and fix UX issues.
-5. Prepare a real-user pilot, privacy policy, demo video, and competition presentation.
+1. Run browser/API integration tests against PostgreSQL, including guest checkout and seller authorization.
+2. Deploy the API and PostgreSQL with HTTPS and production secrets.
+3. Register the Mini App in EitaaYar and test on Eitaa Android/Desktop WebView.
+4. Run a real-user pilot, refine UX, and prepare privacy policy, demo video, and competition presentation.
 
 
 ## Competition strategy
