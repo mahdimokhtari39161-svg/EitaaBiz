@@ -19,7 +19,7 @@ Open `index.html` in a modern browser. This runs the localStorage demo only.
 See [server/README.md](server/README.md) and [docs/API.md](docs/API.md). Start PostgreSQL with `docker compose up -d db`, configure `server/.env`, apply `server/db/schema.sql`, then run `npm install && npm run dev` from `server/`.
 
 ## Current limitations — read before real use
-The frontend now contains live API integration for the public shop (`?shop=<slug>`), seller shop setup, product publishing, stock quantities, order checkout, seller order status updates, and tracking lookup. These features require the backend and PostgreSQL to be deployed on the same HTTPS origin. The integration has not yet been end-to-end tested against a live Eitaa WebView and production database. No online payment integration exists. Do not collect real customer data or take payments until deployment, testing, privacy review, and security review are complete.
+The frontend now contains live API integration for the public shop (`?shop=<slug>`), seller shop setup, product publishing, stock quantities, order checkout, seller order status updates, and tracking lookup. CI also syntax-checks all inline JavaScript blocks in the frontend. These features require the backend and PostgreSQL to be deployed on the same HTTPS origin. The integration has not yet been end-to-end tested against a live Eitaa WebView and production database. No online payment integration exists. Do not collect real customer data or take payments until deployment, testing, privacy review, and security review are complete.
 
 ## Next milestones
 1. Run browser/API integration tests against PostgreSQL, including guest checkout and seller authorization.
