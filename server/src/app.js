@@ -67,6 +67,14 @@ export function createApp({ pool, env = process.env }) {
     message: { error: { code: "rate_limited", message: "لطفاً کمی بعد دوباره تلاش کنید." } }
   });
 
+  const orderLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: { code: "rate_limited", message: "ثبت سفارش‌های پیاپی بیش از حد مجاز است." } }
+  });
+
   async function requireAuth(req, res, next) {
     try {
       const token = req.cookies[cookieName];
@@ -114,7 +122,7 @@ export function createApp({ pool, env = process.env }) {
       const expiresAt = new Date(Date.now() + sessionTtlHours * 3600_000);
       await pool.query(
         "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)",
-        [saved.rows[0].id, sha256Hex(rawSession), expiresAt]
+        [saved.rows[0].id, hashSession(rawSession), expiresAt]
       );
       res.cookie(cookieName, rawSession, {
         httpOnly: true,
@@ -223,7 +231,7 @@ export function createApp({ pool, env = process.env }) {
     } catch (error) { next(error); }
   });
 
-  app.post("/api/shops/:shopId/orders", async (req, res, next) => {
+  app.post("/api/shops/:shopId/orders", orderLimiter, async (req, res, next) => {
     const parsed = orderSchema.safeParse(req.body);
     if (!parsed.success) return sendError(res, 400, "invalid_order", "اطلاعات سفارش معتبر نیست.");
     const client = await pool.connect();
