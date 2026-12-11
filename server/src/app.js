@@ -215,17 +215,26 @@ export function createApp({ pool, env = process.env }) {
 
       let subtotal = 0;
       const selected = [];
+      const quantities = new Map();
       for (const item of parsed.data.items) {
+        quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+      }
+      if ([...quantities.values()].some(quantity => quantity > 99)) {
+        await client.query("ROLLBACK");
+        return sendError(res, 400, "quantity_too_large", "تعداد یک محصول بیش از حد مجاز است.");
+      }
+
+      for (const [productId, quantity] of quantities.entries()) {
         const product = await client.query(
           "SELECT id, name, price, stock_quantity FROM products WHERE id = $1 AND shop_id = $2 AND is_active = TRUE FOR UPDATE",
-          [item.productId, req.params.shopId]
+          [productId, req.params.shopId]
         );
         if (!product.rowCount) {
           await client.query("ROLLBACK");
           return sendError(res, 400, "product_unavailable", "یکی از محصولات در دسترس نیست.");
         }
         const p = product.rows[0];
-        if (p.stock_quantity < quantity) {
+        if (Number(p.stock_quantity) < quantity) {
           await client.query("ROLLBACK");
           return sendError(res, 409, "insufficient_stock", "موجودی یکی از محصولات کافی نیست.");
         }
@@ -237,7 +246,6 @@ export function createApp({ pool, env = process.env }) {
         subtotal += lineTotal;
         selected.push({ ...p, quantity, lineTotal });
       }
-
       const trackingToken = createOpaqueToken(32);
       const orderCode = crypto.randomBytes(5).toString("hex").toUpperCase();
       const order = await client.query(
@@ -315,12 +323,6 @@ export function createApp({ pool, env = process.env }) {
       if (!result.rowCount) return sendError(res, 404, "order_not_found", "سفارش پیدا نشد.");
       res.json({ order: result.rows[0] });
     } catch (error) { next(error); }
-  });
-
-  app.use((req, res) => sendError(res, 404, "not_found", "مسیر مورد نظر پیدا نشد."));
-  app.use((error, _req, res, _next) => {
-    console.error("API error:", error);
-    return sendError(res, 500, "internal_error", "خطای داخلی سرور رخ داد.");
   });
 
   return app;
