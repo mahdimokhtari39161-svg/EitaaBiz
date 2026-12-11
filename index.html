@@ -139,11 +139,35 @@ renderProducts();renderCart();renderOrders();
     let list = state.products.filter(p => (p.name + ' ' + (p.description || '')).toLocaleLowerCase('fa').includes(q));
     if (document.getElementById('sort').value === 'low') list.sort((a,b) => Number(a.price)-Number(b.price));
     if (document.getElementById('sort').value === 'high') list.sort((a,b) => Number(b.price)-Number(a.price));
-    document.getElementById('products').innerHTML = list.map(p => '<article class="product"><div class="photo">'+(p.image_url ? '<img alt="" src="'+escapeHtml(p.image_url)+'" style="width:100%;height:100%;object-fit:cover;border-radius:13px">' : '📦')+'</div><h3>'+escapeHtml(p.name)+'</h3><div class="muted">'+escapeHtml(p.description || '')+'</div><div class="muted">موجودی: '+money(p.stock_quantity)+'</div><div class="price">'+money(p.price)+' تومان</div><button class="primary" data-live-add="'+escapeHtml(p.id)+'" '+(Number(p.stock_quantity) < 1 ? 'disabled' : '')+'>افزودن به سبد</button></article>').join('') || '<p class="muted">محصولی برای نمایش وجود ندارد.</p>';
+    document.getElementById('products').innerHTML = list.map(p => '<article class="product"><div class="photo">'+(p.image_url ? '<img alt="" src="'+escapeHtml(p.image_url)+'" style="width:100%;height:100%;object-fit:cover;border-radius:13px">' : '📦')+'</div><h3>'+escapeHtml(p.name)+'</h3><div class="muted">'+escapeHtml(p.description || '')+'</div><div class="muted">موجودی: '+money(p.stock_quantity)+'</div><div class="price">'+money(p.price)+' تومان</div><div class="actions"><button class="primary" data-live-add="'+escapeHtml(p.id)+'" '+(Number(p.stock_quantity) < 1 ? 'disabled' : '')+'>افزودن به سبد</button><button class="light" data-share-product="'+escapeHtml(p.id)+'">اشتراک‌گذاری</button></div></article>').join('') || '<p class="muted">محصولی برای نمایش وجود ندارد.</p>';
     document.querySelectorAll('[data-live-add]').forEach(b => b.onclick = () => {
       const id = b.dataset.liveAdd; const item = cart.find(x => x.id === id);
       item ? item.qty++ : cart.push({ id, qty: 1 }); save(); renderCart();
     });
+    document.querySelectorAll('[data-share-product]').forEach(b => b.onclick = async () => {
+      const product = state.products.find(p => p.id === b.dataset.shareProduct);
+      if (!product || !state.shop) return;
+      const url = shopPublicUrl();
+      await shareOrCopy('مشاهده محصول ' + product.name + ' در ' + state.shop.name, product.name + ' · ' + money(product.price) + ' تومان\n' + url);
+    });
+  };
+  const shopPublicUrl = () => {
+    const url = new URL(location.href);
+    url.search = ''; url.hash = '';
+    url.searchParams.set('shop', state.shop.slug);
+    return url.toString();
+  };
+  const shareOrCopy = async (title, text) => {
+    try {
+      if (navigator.share) { await navigator.share({ title, text, url: shopPublicUrl() }); return; }
+      await navigator.clipboard.writeText(text);
+      alert('متن و لینک آماده اشتراک‌گذاری کپی شد.');
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        try { await navigator.clipboard.writeText(text); alert('لینک فروشگاه کپی شد.'); }
+        catch { prompt('لینک را کپی کنید:', shopPublicUrl()); }
+      }
+    }
   };
   const loadProducts = async () => {
     if (state.shopSlug) {
@@ -201,7 +225,15 @@ renderProducts();renderCart();renderOrders();
     const data=await api('/api/seller/shop'); state.shop=data.shop;
     ensureSellerPanel();
     const setup=document.getElementById('shopSetup');
-    if(state.shop){setup.querySelector('h3').textContent='فروشگاه شما: '+state.shop.name;setup.querySelector('.formgrid').classList.add('hidden');document.getElementById('createShop').classList.add('hidden');document.getElementById('shopAddress').innerHTML='نشانی فروشگاه: <a href="?shop='+encodeURIComponent(state.shop.slug)+'">?shop='+escapeHtml(state.shop.slug)+'</a>';}
+    if(state.shop){
+      setup.querySelector('h3').textContent='فروشگاه شما: '+state.shop.name;
+      setup.querySelector('.formgrid').classList.add('hidden');
+      document.getElementById('createShop').classList.add('hidden');
+      const publicUrl=shopPublicUrl();
+      document.getElementById('shopAddress').innerHTML='لینک اختصاصی فروشگاه: <a href="'+escapeHtml(publicUrl)+'" target="_blank" rel="noopener">'+escapeHtml(publicUrl)+'</a><div class="actions" style="margin-top:10px"><button class="primary" id="copyShopLink">کپی لینک فروشگاه</button><button class="light" id="shareShopLink">اشتراک‌گذاری در ایتا و سایر برنامه‌ها</button></div>';
+      document.getElementById('copyShopLink').onclick=async()=>{try{await navigator.clipboard.writeText(publicUrl);alert('لینک فروشگاه کپی شد.');}catch{prompt('لینک فروشگاه را کپی کنید:',publicUrl);}};
+      document.getElementById('shareShopLink').onclick=()=>shareOrCopy('فروشگاه '+state.shop.name,'از فروشگاه '+state.shop.name دیدن کنید: '+publicUrl);
+    }
     else {setup.querySelector('h3').textContent='هنوز فروشگاهی نساخته‌اید';setup.querySelector('.formgrid').classList.remove('hidden');document.getElementById('createShop').classList.remove('hidden');}
     const [productsData,ordersData]=await Promise.all([api('/api/seller/products'),api('/api/seller/orders')]);
     state.products=productsData.products||[];products=state.products;state.orders=ordersData.orders||[];renderLiveProducts();renderSellerOrders();
