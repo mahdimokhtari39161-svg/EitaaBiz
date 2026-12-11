@@ -18,6 +18,14 @@
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.product,.panel{background:#fff;border:1px solid #e4ebe6;border-radius:17px;padding:15px}.photo{height:135px;border-radius:13px;background:linear-gradient(135deg,#dce9df,#f1ead6);display:grid;place-items:center;font-size:42px}.product h3{margin:12px 0 5px}.muted{color:#74837b;font-size:13px;line-height:1.7}.price{font-weight:800;color:#1c6246;margin:10px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.section-title{margin:26px 0 12px;font-size:20px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab.active{background:#173d30;color:#fff}.tab{background:#e5ece7;color:#28483a}.hidden{display:none!important}.panel{margin-top:14px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.notice{padding:12px;border-radius:12px;background:#fff8df;color:#6b5720;font-size:12px;line-height:1.8;margin-top:14px}
     .cartline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf1ee}.footer{text-align:center;color:#87938c;font-size:12px;padding:28px 0}
     @media(max-width:600px){.shell{padding:12px}.top{align-items:flex-start;flex-direction:column}.hero{padding:20px}.formgrid{grid-template-columns:1fr}}
+    @media print {
+      body{background:#fff!important}.shell{max-width:none;padding:0}
+      .top,.hero,.tabs,#storeView,#sellerView,#cartView,.footer,#trackingLookup{display:none!important}
+      #ordersView{display:block!important;margin:0;padding:0}
+      #ordersView>.section-title{display:none!important}
+      #orderList{border:0!important;margin:0!important;padding:18mm!important}
+      #orderList button{display:none!important}
+    }
   </style>
 </head>
 <body>
@@ -213,10 +221,17 @@ renderProducts();renderCart();renderOrders();
       if(!cart.length) throw new Error('سبد خرید خالی است.');
       const customerName=document.getElementById('customer').value.trim(),customerPhone=document.getElementById('phone').value.trim();
       if(!customerName||!customerPhone) throw new Error('نام و شماره تماس را وارد کنید.');
-      const result=await api('/api/shops/'+encodeURIComponent(state.shop.id)+'/orders',{method:'POST',body:JSON.stringify({customerName,customerPhone,deliveryAddress:document.getElementById('address').value,items:cart.map(i=>({productId:i.id,quantity:i.qty}))})});
-      cart=[];save();renderCart();alert('سفارش واقعی ثبت شد. کد پیگیری: '+result.trackingToken);
-      document.getElementById('orderList').innerHTML='<b>کد پیگیری سفارش:</b><p dir="ltr">'+escapeHtml(result.trackingToken)+'</p><button class="light" id="copyTracking">کپی کد پیگیری</button>';
-      document.getElementById('copyTracking').onclick=()=>navigator.clipboard?.writeText(result.trackingToken);
+      const purchasedItems=cart.map(i=>{const product=state.products.find(p=>p.id===i.id);return {name:product?.name||'محصول',price:Number(product?.price||0),quantity:i.qty};});
+      const deliveryAddress=document.getElementById('address').value.trim();
+      const result=await api('/api/shops/'+encodeURIComponent(state.shop.id)+'/orders',{method:'POST',body:JSON.stringify({customerName,customerPhone,deliveryAddress,items:cart.map(i=>({productId:i.id,quantity:i.qty}))})});
+      const orderCode=result.order?.code||'—';
+      const orderTotal=Number(result.order?.subtotal||0);
+      const createdAt=new Intl.DateTimeFormat('fa-IR',{dateStyle:'long',timeStyle:'short'}).format(new Date());
+      const invoiceRows=purchasedItems.map(item=>'<tr><td style="padding:10px;border-bottom:1px solid #e5e7eb">'+escapeHtml(item.name)+'</td><td style="padding:10px;text-align:center;border-bottom:1px solid #e5e7eb">'+money(item.quantity)+'</td><td style="padding:10px;text-align:left;border-bottom:1px solid #e5e7eb">'+money(item.price)+' تومان</td><td style="padding:10px;text-align:left;border-bottom:1px solid #e5e7eb">'+money(item.price*item.quantity)+' تومان</td></tr>').join('');
+      document.getElementById('orderList').innerHTML='<div style="max-width:760px;margin:auto;color:#17231f"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap"><div><div style="font-size:24px;font-weight:800">'+escapeHtml(state.shop.name)+'</div><p class="muted">فاکتور سفارش مشتری</p></div><div style="text-align:left"><b>شماره سفارش: '+escapeHtml(orderCode)+'</b><p class="muted">'+escapeHtml(createdAt)+'</p></div></div><hr style="border:0;border-top:1px solid #dfe7e1;margin:18px 0"><p><b>خریدار:</b> '+escapeHtml(customerName)+'</p><p><b>تلفن:</b> '+escapeHtml(customerPhone)+'</p><p><b>نشانی:</b> '+escapeHtml(deliveryAddress||'ثبت نشده')+'</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:18px 0"><thead><tr style="background:#f1f5f2"><th style="padding:10px;text-align:right">محصول</th><th style="padding:10px">تعداد</th><th style="padding:10px;text-align:left">قیمت واحد</th><th style="padding:10px;text-align:left">جمع</th></tr></thead><tbody>'+invoiceRows+'</tbody></table></div><div style="text-align:left;font-size:19px;font-weight:800;margin:18px 0">مبلغ نهایی: '+money(orderTotal)+' تومان</div><div style="padding:14px;background:#f2f7f3;border-radius:12px"><b>کد پیگیری سفارش</b><p dir="ltr" style="font-size:18px;word-break:break-all">'+escapeHtml(result.trackingToken)+'</p></div><div class="actions" style="margin-top:18px"><button class="primary" id="printInvoice">چاپ / ذخیره فاکتور</button><button class="light" id="copyTracking">کپی کد پیگیری</button></div><p class="muted">این فاکتور تأیید ثبت سفارش است و رسید پرداخت محسوب نمی‌شود.</p></div>';
+      document.getElementById('printInvoice').onclick=()=>window.print();
+      document.getElementById('copyTracking').onclick=async()=>{try{await navigator.clipboard.writeText(result.trackingToken);alert('کد پیگیری کپی شد.');}catch{alert('کد پیگیری: '+result.trackingToken);}};
+      cart=[];save();renderCart();
       document.getElementById('cartView').classList.add('hidden');view('orders');
     } catch(e){showError(e);}
   };
